@@ -3,13 +3,23 @@
 ; Constants and enums
 ;*******************************************************************************
 
+line_buffer_count: .EQU 80
+args_buffer_count: .EQU 16
+
 ; Global Pointer Structure
 gp: .EQU 0x00200000
     .sc_buf_w: .EQU 0                   ; Scancode Buffer Write Index
     .sc_buf_r: .EQU .sc_buf_w + 1       ; Scancode Buffer Read Index
     .sc_buf: .EQU .sc_buf_r + 1         ; Scancode Buffer
     .keyflags: .EQU .sc_buf + 256       ; Global Keyflag tracking word
-    .size: .EQU .keyflags + 2           ; Total struct size
+    .attribute: .EQU .keyflags + 2      ; Current attribute to use for printing
+    .argc: .EQU .attribute + 1          ; Argument count
+    .error: .EQU .argc + 2              ; Error flag
+    .address: .EQU .error + 1           ; Current command address
+    .count: .EQU .address + 4           ; Current command count
+    .argv: .EQU .count + 2              ; Argument pointer list
+    .line: .EQU .argv + args_buffer_count * 4 ; Input text
+    .size: .EQU .line + line_buffer_count ; Total struct size + padding
 
 stack_top: .EQU gp + gp.size + 256
 
@@ -28,6 +38,10 @@ flags:
     .vdp_state_display: .EQU 0b00000001
     .vdp_state_cursor: .EQU 0b00000010
     .kbd_state_int: .EQU 0b00000001
+
+vid_columns: .EQU 80
+vid_rows: .EQU 25
+vid_text_vram_size: .EQU vid_columns * vid_rows * 2
 
 ; KeyEvent structure
 KeyEvent:

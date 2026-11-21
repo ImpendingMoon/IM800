@@ -40,25 +40,13 @@ start:
     LD A, flags.kbd_state_int           ; Enable keyboard interrupts
     OUT.B [ports.kbd_state], A
 
-    LD HL, vram                         ; Point to VRAM for printing
-.loop:
-    PUSH HL                             ; Save VRAM pointer
-    CALL get_key                        ; Returns KeyEvent in A
-    CALL get_ascii                      ; Returns char in A
-    POP HL                              ; Restore VRAM pointer
-    TST.B A, A                          ; Returned '\0'?
-    JR.B Z, .loop                       ; Yes, continue.
-    EXH A                               ; No, swap A.l/A.h to load attribute
-    LD.B A, 0x07                        ; Attribute gray on black
-    EXH A                               ; Swap it back
-    LD [HL], A                          ; Write character to screen
-    INC HL                              ; Increment pointer
-    INC HL
-    CP HL, vram+vram.size               ; In bounds?
-    JR.B C, .no_wrap                    ; Yes, don't wrap
-    LD HL, vram                         ; No, wrap back to start
-.no_wrap:
-    JR.B .loop                          ; Loop forever
+    XOR A, A                            ; Start cursor at 0, 0
+    XOR L, L
+    CALL set_cursor
+
+    LD.B A, 0x07                        ; Grey on black attribute
+    CALL set_attribute
+    CALL main                           ; Monitor program
 
 .hadcf:                                 ; Halt and Don't Catch Fire
     HALT                                ; Because HALT is a low-power state
@@ -471,6 +459,8 @@ get_ascii:
     XOR A, A
     RET
 
+%include "video.asm"
+%include "monitor.asm"
 %include "tables.asm"
 %include "ivt.asm"
 %include "constants.asm"
