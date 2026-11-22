@@ -19,9 +19,10 @@ Services are called by:
 3. Running the `RST n` instruction for the corresponding service group
 
 The following registers are caller-saved and may be destroyed: `AF, HL`
+
 The following registers are callee-saved and will not be destroyed: `BC, DE, IX, IY, SP`
 
-All services require at least 32 bytes of free stack space from the caller.
+All services require at least 64 bytes of free stack space from the caller.
 Some services may require more as documented.
 
 Services use the carry `C` flag in the F register to indicate error:
@@ -38,7 +39,7 @@ used freely with no attribution.
 
 ### Core Services (`RST 0x80`)
 
-1. Get BIOS Version
+#### 1. Get BIOS Version
 - Service Number: `0x0000`
 - Gets the BIOS version
 - Parameters: None
@@ -46,7 +47,7 @@ used freely with no attribution.
   - `A.lo`: (byte) Major version number
   - `A.hi`: (byte) Minor version number
   
-2. Get Error String
+#### 2. Get Error String
 - Service Number: `0x0001`
 - Returns a printable string for a given service error number
 - Parameters:
@@ -56,21 +57,21 @@ used freely with no attribution.
 
 ### Keyboard Services (`RST 0x81`)
 
-1. Set Keyboard Enabled
+#### 1. Set Keyboard Enabled
 - Service Number: `0x0000`
 - Enables or disables the keyboard, including keyboard interrupts
 - Parameters:
   - `L.lo`: (bool) Enabled
 - Returns: None
 
-2. Is Key Available
+#### 2. Is Key Available
 - Service Number: `0x0001`
 - Returns whether a key is available to read. Enables interrupts.
 - Parameters: None
 - Returns:
   - `A.lo`: (bool) Key available
 
-3. Get Key
+#### 3. Get Key
 - Service Number: `0x0002`
 - Returns the next key event in the queue. Will block until one is available.
   Enables interrupts.
@@ -79,7 +80,7 @@ used freely with no attribution.
   - `A.lo`: (byte) Keycode
   - `A.hi`: (byte) Flags
 
-4. Get Char
+#### 4. Get Char
 - Service Number: `0x0003`
 - Returns the next key pressed that is a printable ASCII character. Will block
   until one is available. Enables interrupts.
@@ -87,7 +88,7 @@ used freely with no attribution.
 - Returns:
   - `A.lo`: (byte) ASCII character
 
-5. Key Event to ASCII
+#### 5. Key Event to ASCII
 - Service Number: `0x0004`
 - Converts a key event to a printable ASCII character, or 0 `'\0'` if not
   printable.
@@ -97,7 +98,7 @@ used freely with no attribution.
 - Returns:
   - `A.lo`: (byte) ASCII character
 
-6. Get Current Key Flags
+#### 6. Get Current Key Flags
 - Service Number: `0x0005`
 - Gets the current keyboard flags. These flags are only updated when Get Key is
   called.
