@@ -356,30 +356,30 @@ svcv_draw_cell_string:
 ; Returns: None
 ;*******************************************************************************
 svcv_draw_char_advanced:
+    PUSH BC
+
     CP.B L, '\n'                        ; Newline?
     JR.B NZ, .1                         ; No, next check
     CR vdp_newline                      ; Yes, newline routine
     JR.B .end
 .1:
-    CP.B A, '\r'                        ; Carriage return?
+    CP.B L, '\r'                        ; Carriage return?
     JR.B NZ, .2                         ; No, next check
     LD.B [IY+gp.vdp_col], 0             ; Yes, set column to 0
     JR.B .end
 .2:
-    CP.B A, '\t'                        ; Tab?
+    CP.B L, '\t'                        ; Tab?
     JR.B NZ, .3                         ; No, next check
     CR vdp_advance_tab                  ; Yes, tab routine
     JR.B .end
 .3:
-    CP.B A, '\b'                        ; Backspace?
+    CP.B L, '\b'                        ; Backspace?
     JR.B NZ, .4                         ; No, next check
     CP.B [IY+gp.vdp_col], 0             ; Yes, is column 0?
     JR.B Z, .end                        ; Yes, nothing to do
     DEC.B [IY+gp.vdp_col]               ; No, decrement column
     JR.B .end
 .4:
-    PUSH BC
-
     CP.B L, ' '                         ; >= space?
     JR.B C, .end                        ; No, non-printable
     CP.B L, '~' + 1                     ; <= ~?
@@ -397,9 +397,8 @@ svcv_draw_char_advanced:
     LD.W [HL], C                        ; Store cell in VRAM
 
     CR vdp_advance_cursor               ; Advance the cursor
-
-    POP BC
 .end:
+    POP BC
     CR vdp_write_cursor                 ; Write cursor position to VDP
     TST A, A
     RET

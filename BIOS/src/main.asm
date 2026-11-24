@@ -35,10 +35,18 @@ start:
     LD.B L, 0x07                        ; Grey on black
     RST 0x82                            ; Call service
 
+; .loop:
+;     LD A, 0x000B                        ; Service: Draw String Advanced
+;     LD HL, cat
+;     RST 0x82                            ; Call service
+;     JR.B .loop
+
 .loop:
-    LD A, 0x000B                        ; Service: Draw String Advanced
-    LD HL, cat
-    RST 0x82                            ; Call service
+    LD A, 0x03                          ; Service: Get Char
+    RST 0x81                            ; Call keyboard service
+    LD.B L, A                           ; Move char to L
+    LD A, 0x0A                          ; Service: Draw Char Advanced
+    RST 0x82                            ; Call video service
     JR.B .loop
 
     BKPT 0
