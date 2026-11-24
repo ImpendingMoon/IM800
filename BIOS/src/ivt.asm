@@ -145,7 +145,7 @@ ivt:                                    ; Interrupt Vector Table
 ; ***** SERVICES *****
     .DEFD svcc_dispatch                 ; 0x80 (Core Services)
     .DEFD svck_dispatch                 ; 0x81 (Keyboard Services)
-    .DEFD default_service               ; 0x82
+    .DEFD svcv_dispatch                 ; 0x82 (Video Services)
     .DEFD default_service               ; 0x83
     .DEFD default_service               ; 0x84
     .DEFD default_service               ; 0x85

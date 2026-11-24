@@ -21,8 +21,11 @@ svck_dispatch:
     POP HL                              ; Restore HL
     PUSH IY                             ; Save user IY
     LD IY, gp                           ; Load BIOS global pointer
+    LD [IY+gp.svc_saved_sp], SP         ; Save user SP
+    LD SP, svc_stack_top                ; Load service SP top
     CR A                                ; Call relative service
 .relative_target:
+    LD SP, [IY+gp.svc_saved_sp]         ; Restore user SP
     POP IY                              ; Restore user IY
     RET                                 ; Return with service values
 .bad:
@@ -60,13 +63,21 @@ svck_set_keyboard_enabled:
 ;*******************************************************************************
 ; Service: Is Key Available
 ; Service Number: `0x0001`
-; Returns whether a key is available to read. Enables interrupts.
+; Returns whether a key is available to read.
 ; Parameters: None
 ; Returns:
 ; - A.lo: (bool) Key available
 ;*******************************************************************************
 svck_is_key_available:
-    CALL kbd_is_key_available           ; Call internal function
+    PUSH AF                             ; Save EI bit
+    DI                                  ; Disable interrupts
+    LD.B L, [IY+gp.sc_buf_r]            ; Load read index
+    SUB.B L, [IY+gp.sc_buf_w]           ; Calculate read - write
+    JR.B Z, .no_key                     ; If zero, no key, keep zero for false
+    LD.B L, 1                           ; Else, key, load 1 for true
+.no_key:
+    POP AF                              ; Restore EI
+    LD.B A, L                           ; Move to return register
     TST A, A                            ; Clear carry
     RET
 

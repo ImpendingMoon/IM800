@@ -21,8 +21,11 @@ svcc_dispatch:
     POP HL                              ; Restore HL
     PUSH IY                             ; Save user IY
     LD IY, gp                           ; Load BIOS global pointer
+    LD [IY+gp.svc_saved_sp], SP         ; Save user SP
+    LD SP, svc_stack_top                ; Load service SP top
     CR A                                ; Call relative service
 .relative_target:
+    LD SP, [IY+gp.svc_saved_sp]         ; Restore user SP
     POP IY                              ; Restore user IY
     RET                                 ; Return with service values
 .bad:

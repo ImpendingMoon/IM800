@@ -1,6 +1,6 @@
 ;*******************************************************************************
 ; File: internal/keyboard.asm
-; Keyboard ISR
+; Keyboard internals
 ;*******************************************************************************
 
 ;*******************************************************************************
@@ -55,22 +55,6 @@ kbd_isr:
     POP AF
     EI
     RETI
-
-;*******************************************************************************
-; Function: kbd_is_key_available
-; Returns whether a key is available to read. Enables interrupts
-; Parameters: N/A
-; Returns: N/A
-;*******************************************************************************
-kbd_is_key_available:
-    DI
-    LD.B A, [IY+gp.sc_buf_r]            ; Load read index
-    SUB.B A, [IY+gp.sc_buf_w]           ; Calculate read - write
-    JR.B Z, .no_key                     ; If zero, no key, keep zero for false
-    LD.B A, 1                           ; Else, key, load 1 for true
-.no_key:
-    EI
-    RET
 
 ;*******************************************************************************
 ; Function: kbd_get_scancode

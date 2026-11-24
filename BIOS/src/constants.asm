@@ -13,6 +13,10 @@ ex_scancode: .EQU 0xE0
 pause_scancode: .EQU 0xE1
 break_bit: .EQU 0x80
 
+vdp_mode0_rows: .EQU 25
+vdp_mode0_cols: .EQU 80
+vdp_mode0_vram_size: .EQU vdp_mode0_rows * vdp_mode0_cols * 2
+
 ; ***** Ports and Hardware Constants *****
 port_kbd_scancode: .EQU 0x04
 port_kbd_status: .EQU 0x05
@@ -29,10 +33,18 @@ flag_vdp_cursor: .EQU 0b00000010
 
 ; ***** Memory *****
 gp: .EQU 0x00200000
-.sc_buf: .EQU 0
+.svc_saved_sp: .EQU 0
+.sc_buf: .EQU .svc_saved_sp + 4
 .sc_buf_r: .EQU .sc_buf + 256
 .sc_buf_w: .EQU .sc_buf_r + 1
 .keyflags: .EQU .sc_buf_w + 1
-.size: .EQU .keyflags + 2
+.vdp_attribute: .EQU .keyflags + 2
+.vdp_col: .EQU .vdp_attribute + 1
+.vdp_row: .EQU .vdp_col + 1
+.size: .EQU .vdp_row + 1 + 1
 
-stack_top: .EQU gp + gp.size + 256
+svc_stack_top: .EQU gp + gp.size + 256
+user_stack_top: .EQU svc_stack_top + 256
+
+vram: .EQU 0x00400000
+    .size: .EQU 4096

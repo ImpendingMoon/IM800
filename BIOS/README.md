@@ -14,7 +14,7 @@ non-zero value is true.
 ## Calling Services
 
 Services are called by:
-1. Placing the call number in A
+1. Placing the call number in `A.lo`
 2. Placing parameters in their documented registers
 3. Running the `RST n` instruction for the corresponding service group
 
@@ -22,8 +22,7 @@ The following registers are caller-saved and may be destroyed: `AF, HL`
 
 The following registers are callee-saved and will not be destroyed: `BC, DE, IX, IY, SP`
 
-All services require at least 64 bytes of free stack space from the caller.
-Some services may require more as documented.
+All services require 8 bytes of free stack space from the caller.
 
 Services use the carry `C` flag in the F register to indicate error:
 - On error, the carry flag is set and a word-sized error number is returned in `A`.
@@ -40,7 +39,7 @@ used freely with no attribution.
 ### Core Services (`RST 0x80`)
 
 #### 1. Get BIOS Version
-- Service Number: `0x0000`
+- Service Number: `0x00`
 - Gets the BIOS version
 - Parameters: None
 - Returns:
@@ -48,7 +47,7 @@ used freely with no attribution.
   - `A.hi`: (byte) Minor version number
   
 #### 2. Get Error String
-- Service Number: `0x0001`
+- Service Number: `0x01`
 - Returns a printable string for a given service error number
 - Parameters:
   - `L`: (word) Error number
@@ -58,21 +57,21 @@ used freely with no attribution.
 ### Keyboard Services (`RST 0x81`)
 
 #### 1. Set Keyboard Enabled
-- Service Number: `0x0000`
+- Service Number: `0x00`
 - Enables or disables the keyboard, including keyboard interrupts
 - Parameters:
   - `L.lo`: (bool) Enabled
 - Returns: None
 
 #### 2. Is Key Available
-- Service Number: `0x0001`
-- Returns whether a key is available to read. Enables interrupts.
+- Service Number: `0x01`
+- Returns whether a key is available to read.
 - Parameters: None
 - Returns:
   - `A.lo`: (bool) Key available
 
 #### 3. Get Key
-- Service Number: `0x0002`
+- Service Number: `0x02`
 - Returns the next key event in the queue. Will block until one is available.
   Enables interrupts.
 - Parameters: None
@@ -81,7 +80,7 @@ used freely with no attribution.
   - `A.hi`: (byte) Flags
 
 #### 4. Get Char
-- Service Number: `0x0003`
+- Service Number: `0x03`
 - Returns the next key pressed that is a printable ASCII character. Will block
   until one is available. Enables interrupts.
 - Parameters: None
@@ -89,7 +88,7 @@ used freely with no attribution.
   - `A.lo`: (byte) ASCII character
 
 #### 5. Key Event to ASCII
-- Service Number: `0x0004`
+- Service Number: `0x04`
 - Converts a key event to a printable ASCII character, or 0 `'\0'` if not
   printable.
 - Parameters:
@@ -99,15 +98,162 @@ used freely with no attribution.
   - `A.lo`: (byte) ASCII character
 
 #### 6. Get Current Key Flags
-- Service Number: `0x0005`
+- Service Number: `0x05`
 - Gets the current keyboard flags. These flags are only updated when Get Key is
   called.
 - Parameters: None
 - Returns:
   - `A`: (word) Flags
 
-7. Clear Key Buffer
-- Service Number: `0x0006`
+#### 7. Clear Key Buffer
+- Service Number: `0x06`
 - Clears the key buffer and keyboard flags.
 - Parameters: None
 - Returns: None
+
+### Video Services (`RST 0x82`)
+
+#### Set Video Enabled
+- Service Number: `0x00`
+- Enables or disables video output and cursor
+- Parameters:
+  - `L.lo`: Bitfield
+    - `b0`: Video Enabled
+    - `b1`: Cursor Enabled
+    - `b2-b7`: 0
+- Returns: None
+
+#### Set Video Mode
+- Service Number: `0x01`
+- Sets the current video mode
+- Parameters:
+  - `L.lo`: (byte) Mode
+- Returns: None
+
+#### Set Character Attribute
+- Service Number: `0x02`
+- Sets the attribute byte used by text mode printing
+- Parameters:
+  - `L.lo`: (byte) Attribute
+- Returns: None
+
+#### Get Character Attribute
+- Service Number: `0x03`
+- Gets the attribute byte used by text mode printing
+- Parameters: None
+- Returns:
+  - `A.lo`: (byte) Attribute
+
+#### Set Cursor Position
+- Service Number: `0x04`
+- Sets the cursor position (0-based)
+- Parameters:
+  - `L.lo`: (byte) Cursor Column
+  - `L.hi`: (byte) Cursor Row
+- Returns: None
+
+#### Get Cursor Position
+- Service Number: `0x05`
+- Gets the cursor position (0-based)
+- Parameters: None
+- Returns:
+  - `A.lo`: (byte) Cursor Column
+  - `A.hi`: (byte) Cursor Row
+
+#### Draw Char
+- Service Number: `0x06`
+- Draws a character to the screen with the cursor and attribute state, then
+  advances the cursor. Does not handle special characters like tab, newline, or
+  backspace. Does not scroll the screen.
+- Parameters:
+  - `L.lo`: (byte) Character
+- Returns: None
+
+#### Draw String
+- Service Number: `0x07`
+- Draws a null-terminated string of characters to screen starting at the cursor
+  and with the attribute state, then advances the cursor. Does not handle
+  special characters like tab, newline, or backspace. Does not scroll the screen.
+- Parameters:
+  - `HL`: (dword) Pointer to string
+- Returns: None
+
+#### Draw Cell
+- Service Number: `0x08`
+- Draws a character and attribute to the screen at the cursor, then advances the
+  cursor. Does not handle special characters like tab, newline, or backspace.
+  Does not scroll the screen.
+- Parameters:
+  - `L.lo`: (byte) Character
+  - `L.hi`: (byte) Attribute
+- Returns: None
+
+#### Draw Cell String
+- Service Number: `0x09`
+- Draws a null-terminated string of characters and attributes to the screen
+  starting at the cursor, then advances the cursor. Does not handle characters
+  like tab, newline, or backspace. Does not scroll the screen.
+  - A null terminator is a `0` in the character and attribute.
+  - Cells are read as the character first, followed by the attribute.
+- Parameters:
+  - `HL`: (dword) Pointer to string
+- Returns: None
+
+#### Draw Char Advanced
+- Service Number: `0x0A`
+- Draws a character to the screen with the cursor and attribute state, then
+  advances the cursor. Handles special characters like tab, newline, and
+  backspace. Scrolls the screen if at the end of the last row.
+  - Control characters and non-printable characters do not affect the attribute
+    of cells
+- Parameters:
+  - `L.lo`: (byte) Character
+- Returns: None
+
+#### Draw String Advanced
+- Service Number: `0x0B`
+- Draws a null-terminated string of characters to the screen starting at the
+  cursor and with the attribute state, then advances the cursor. Handles special
+  characters like tab, newline, or backspace. Scrolls the screen if at the end
+  of the last row.
+  - Control characters and non-printable characters do not affect the attribute
+    of cells
+- Parameters:
+  - `HL`: (dword) Pointer to string
+- Returns: None
+
+#### Scroll Up
+- Service Number: `0x0C`
+- Scrolls the screen up by N rows, then clears the bottom N lines. Does not
+  move cursor.
+- Parameters:
+  - `L`: (word) Number of lines to scroll
+- Returns: None
+
+#### Scroll Down
+- Service Number: `0x0D`
+- Scrolls the screen down by N rows, then clears the top N lines. Does not move
+  cursor.
+- Parameters:
+  - `L`: (word) Number of lines to scroll
+- Returns: None
+
+#### Set Cell
+- Service Number: `0x0E`
+- Draws a cell at the given cursor position
+- Parameters:
+  - `L.lo`: (byte) Cursor Column
+  - `L.hi`: (byte) Cursor Row
+  - `E.lo`: (byte) Character
+  - `E.hi`: (byte) Attribute
+- Returns: None
+
+#### Get Cell
+- Service Number: `0x0F`
+- Gets the cell at the given cursor position
+- Parameters:
+  - `L.lo`: (byte) Cursor Column
+  - `L.hi`: (byte) Cursor Row
+- Returns:
+  - `A.lo`: (byte) Character
+  - `A.hi`: (byte) Attribute
