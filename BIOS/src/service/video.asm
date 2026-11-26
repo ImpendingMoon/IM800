@@ -48,6 +48,8 @@ svcv_dispatch:
     .DEFW svcv_draw_string_advanced - .relative_target
     .DEFW svcv_scroll_up - .relative_target
     .DEFW svcv_scroll_down - .relative_target
+    .DEFW svcv_set_cell - .relative_target
+    .DEFW svcv_get_cell - .relative_target
 .table_count: .EQU ($-.dispatch_table) / 2
 
 ;*******************************************************************************
@@ -181,13 +183,25 @@ svcv_draw_char:
     EXH B                               ; Yes, move row to B.lo
     INC B                               ; Increment row
     CP.B B, vdp_mode0_rows              ; > rows?
-    JR.B NC, .end                       ; Yes, end
+    JR.B NC, .out_of_bounds             ; Yes, report error
     LD.B [IY+gp.vdp_row], B             ; Set new row
     XOR B, B                            ; Column = 0
 .end:
     LD.B [IY+gp.vdp_col], B             ; Set new column
     POP BC
     TST.B A, A
+    RET
+
+.out_of_bounds:
+    ; Move cursor to end of the screen
+    LD.B [IY+gp.vdp_col], vdp_mode0_cols-1 
+    LD.B [IY+gp.vdp_row], vdp_mode0_rows-1
+
+    CR vdp_write_cursor                 ; Write cursor position to VDP
+    POP DE
+    POP BC
+    SCF
+    LD A, err_range
     RET
 
 ;*******************************************************************************
@@ -276,7 +290,7 @@ svcv_draw_cell:
     EXH B                               ; Yes, move row to B.lo
     INC B                               ; Increment row
     CP.B B, vdp_mode0_rows              ; > rows?
-    JR.B NC, .end                       ; Yes, end
+    JR.B NC, .out_of_bounds             ; Yes, out of bounds
     LD.B [IY+gp.vdp_row], B             ; Set new row
     XOR B, B                            ; Column = 0
 .end:
@@ -284,6 +298,18 @@ svcv_draw_cell:
     CR vdp_write_cursor                 ; Write cursor position to VDP
     POP BC
     TST.B A, A
+    RET
+
+.out_of_bounds:
+    ; Move cursor to end of the screen
+    LD.B [IY+gp.vdp_col], vdp_mode0_cols-1 
+    LD.B [IY+gp.vdp_row], vdp_mode0_rows-1
+
+    CR vdp_write_cursor                 ; Write cursor position to VDP
+    POP DE
+    POP BC
+    SCF
+    LD A, err_range
     RET
 
 ;*******************************************************************************
@@ -378,7 +404,15 @@ svcv_draw_char_advanced:
     CP.B [IY+gp.vdp_col], 0             ; Yes, is column 0?
     JR.B Z, .end                        ; Yes, nothing to do
     DEC.B [IY+gp.vdp_col]               ; No, decrement column
-    JR.B .end
+    LD.B A, [IY+gp.vdp_row]             ; Get cursor position
+
+    EXH A
+    LD.B A, [IY+gp.vdp_col]
+    LD B, A                             ; Move to saved register
+    CR vdp_cursor_to_ptr                ; Convert to VRAM pointer
+
+    LD.B [HL], ' '                      ; Write space to cell
+    JR.B .end                           ; Do not increment
 .4:
     CP.B L, ' '                         ; >= space?
     JR.B C, .end                        ; No, non-printable
@@ -455,6 +489,7 @@ svcv_draw_string_advanced:
     DEC.B [IY+gp.vdp_col]               ; No, decrement column
     DEC HL                              ; Decrement VRAM pointer
     DEC HL
+    LD.B [HL], ' '                      ; Write space
     JR.B .loop                          ; Iterate
 .4:
     CP.B A, ' '                         ; >= space?
@@ -490,7 +525,7 @@ svcv_draw_string_advanced:
 
 ;*******************************************************************************
 ; Service: Scroll Up
-; Service Number: `0x0E`
+; Service Number: `0x0C`
 ; Scrolls the screen up by N rows, then clears the bottom N lines. Does not
 ; move cursor.
 ; Parameters:
@@ -508,8 +543,8 @@ svcv_scroll_up:
     RET
 
 ;*******************************************************************************
-; Service: Scroll Dow
-; Service Number: `0x0F`
+; Service: Scroll Down
+; Service Number: `0x0D`
 ; Scrolls the screen down by N rows, then clears the top N lines. Does not move
 ; cursor.
 ; Parameters:
@@ -525,3 +560,58 @@ svcv_scroll_down:
     CR vdp_scroll_down
     TST A, A
     RET
+
+;*******************************************************************************
+; Service: Set Cell
+; Service Number: `0x0E`
+; Gets the cell at the given cursor position
+; Parameters:
+; - L.lo: (byte) Cursor Column
+; - L.hi: (byte) Cursor Row
+; - H.lo: (byte) Character
+; - H.hi: (byte) Attribute
+; Returns: None
+;*******************************************************************************
+svcv_set_cell:
+    PUSH BC
+    LD B, H                             ; Save character
+    LD A, L                             ; Move cursor to A
+    CR vdp_cursor_to_ptr                ; Convert to VRAM pointer
+    CP HL, vram+vdp_mode0_vram_size     ; Out of bounds?
+    JR.B NC, .out_of_bounds             ; Yes, report
+    LD [HL], B                          ; No, store cell
+    POP BC
+    TST A, A                            ; Clear carry
+    RET
+
+.out_of_bounds:
+    POP BC
+    SCF
+    LD A, err_range
+    RET
+
+;*******************************************************************************
+; Service: Get Cell
+; Service Number: `0x0F`
+; Gets the cell at the given cursor position
+; Parameters:
+; - L.lo: (byte) Cursor Column
+; - L.hi: (byte) Cursor Row
+; Returns:
+; - A.lo: (byte) Character
+; - A.hi: (byte) Attribute
+;*******************************************************************************
+svcv_get_cell:
+    LD A, L
+    CR vdp_cursor_to_ptr                ; Convert to VRAM pointer
+    CP HL, vram+vdp_mode0_vram_size     ; Out of bounds?
+    JR.B NC, .out_of_bounds             ; Yes, report
+    LD A, [HL]                          ; No, load cell into A
+    TST A, A                            ; Clear carry
+    RET
+
+.out_of_bounds:
+    SCF
+    LD A, err_range
+    RET
+

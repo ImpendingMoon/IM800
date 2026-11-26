@@ -35,19 +35,26 @@ start:
     LD.B L, 0x07                        ; Grey on black
     RST 0x82                            ; Call service
 
-; .loop:
-;     LD A, 0x000B                        ; Service: Draw String Advanced
-;     LD HL, cat
-;     RST 0x82                            ; Call service
-;     JR.B .loop
+    LD A, 0x000E                        ; Service: Set Cell
+    LD L, 0x0000                        ; Position (0, 0)
+    LD H, 0x1F00 | '>'                  ; White on blue gt char
+    RST 0x82                            ; Call service
 
-.loop:
-    LD A, 0x03                          ; Service: Get Char
-    RST 0x81                            ; Call keyboard service
-    LD.B L, A                           ; Move char to L
-    LD A, 0x0A                          ; Service: Draw Char Advanced
-    RST 0x82                            ; Call video service
-    JR.B .loop
+ .loop:
+     LD A, 0x000B                        ; Service: Draw String Advanced
+     LD HL, lorem
+     RST 0x82                            ; Call service
+     LD B, -1                            ; Wait a bit
+     DJNZ $
+     JR.B .loop
+
+;.loop:
+;    LD A, 0x03                          ; Service: Get Char
+;    RST 0x81                            ; Call keyboard service
+;    LD.B L, A                           ; Move char to L
+;    LD A, 0x0A                          ; Service: Draw Char Advanced
+;    RST 0x82                            ; Call video service
+;    JR.B .loop
 
     BKPT 0
 
