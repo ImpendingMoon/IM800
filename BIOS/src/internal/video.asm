@@ -141,8 +141,7 @@ vdp_scroll_down:
 ;*******************************************************************************
 ; FUNCTION: vdp_newline
 ; Advances the cursor by 1 row, scrolling up as needed if enabled
-; Parameters:
-; - A: (bool) Scroll
+; Parameters: None
 ; Returns: None
 ;*******************************************************************************
 vdp_newline:
