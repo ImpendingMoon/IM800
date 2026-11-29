@@ -20,7 +20,7 @@ start:
     LD BC, rom_ivt.size / 2
     BLD I, R, WORD
 
-    LD SP, user_stack_top               ; Setup user stack
+    LD SP, init_stack_top               ; Setup initial stack
 
     CALL kbd_setup                      ; Initialize keyboard
     CALL vdp_setup                      ; Initialize video
@@ -30,6 +30,9 @@ start:
     EI                                  ; Enable interrupts
 
     BKPT 0
+
+    LD.B A, 0x01                        ; Service: Get System Information
+    RST 0x80                            ; Core Service
 
     ; TEMP routine
     LD.B A, 0x01                        ; Service: Set Video Enabled

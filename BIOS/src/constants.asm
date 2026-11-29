@@ -31,13 +31,15 @@ port_vdp_cur_col: .EQU 0x03
 flag_vdp_enable: .EQU 0b00000001
 flag_vdp_cursor: .EQU 0b00000010
 
+port_sys_cpu_type: .EQU 0xF0
+port_sys_mem_size: .EQU 0xF4
+port_sys_cpu_speed: .EQU 0xF8
+
 ; ***** Memory *****
 ivt: .EQU 0x010000
 
 gp: .EQU ivt + 1024
-.svc_saved_sp: .EQU 0
-.isr_saved_sp: .EQU .svc_saved_sp + 4
-.sc_buf: .EQU .isr_saved_sp + 4
+.sc_buf: .EQU 0
 .sc_buf_r: .EQU .sc_buf + 256
 .sc_buf_w: .EQU .sc_buf_r + 1
 .keyflags: .EQU .sc_buf_w + 1
@@ -46,9 +48,7 @@ gp: .EQU ivt + 1024
 .vdp_row: .EQU .vdp_col + 1
 .size: .EQU .vdp_row + 1 + 1
 
-svc_stack_top: .EQU gp + gp.size + 256
-isr_stack_top: .EQU gp + gp.size + 256
-user_stack_top: .EQU 0x00201000
+init_stack_top: .EQU gp+gp.size+512
 
 vram: .EQU 0x00400000
     .size: .EQU 4096

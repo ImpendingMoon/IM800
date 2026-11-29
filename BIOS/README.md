@@ -1,6 +1,9 @@
 # IM800 BIOS
 
-A basic input/output system for the IM800 fantasy PC
+A basic input/output system for the IM800 fantasy PC.
+
+This PC uses the IM800 ISA, which is a 16-bit architecture heavily inspired by
+the real Z80, 8086, and 68000 processors.
 
 ## Definitions
 
@@ -22,9 +25,9 @@ The following registers are caller-saved and may be destroyed: `AF, HL`
 
 The following registers are callee-saved and will not be destroyed: `BC, DE, IX, IY, SP`
 
-The stack should have at least 8 bytes free at all times for interrupts.
+The stack should have at least 128 bytes free at all times for interrupts.
 
-Service calls take 8 bytes of stack space.
+Service calls reserve an additional 128 bytes of stack space.
 
 Services use the carry `C` flag in the F register to indicate error:
 - On error, the carry flag is set and a word-sized error number is returned in `A`.
@@ -56,6 +59,8 @@ used freely with no attribution.
   - `A`: (word) CPU type
   - `L`: (word) Installed system memory in KiB
   - `H`: (word) CPU speed in KHz
+  - `DE`: (dword) Reserved. 0.
+  - `BC`: (dword) Reserved. 0.
 
 #### Get Error String
 - Service Number: `0x02`
@@ -80,6 +85,13 @@ used freely with no attribution.
   - `L.lo`: (byte) Interrupt number to register
 - Returns:
   - `HL`: (dword) Address to service handler, or 0 if not installed
+
+#### Restore Service Handler
+- Service Number: `0x05`
+- Restores a service handler to its default address
+- Parameters:
+  - `L.lo`: (byte) Interrupt number to restore
+- Returns: None
 
 ### Keyboard Services (`RST 0x81`)
 

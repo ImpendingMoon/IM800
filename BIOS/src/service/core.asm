@@ -22,11 +22,8 @@ svcc_dispatch:
     POP HL                              ; Restore HL
     PUSH IY                             ; Save user IY
     LD IY, gp                           ; Load BIOS global pointer
-    LD [IY+gp.svc_saved_sp], SP         ; Save user SP
-    LD SP, svc_stack_top                ; Load service SP top
     CR A                                ; Call relative service
 .relative_target:
-    LD SP, [IY+gp.svc_saved_sp]         ; Restore user SP
     POP IY                              ; Restore user IY
     RET                                 ; Return with service values
 .bad:
@@ -40,6 +37,7 @@ svcc_dispatch:
     .DEFW svcc_get_error_string - .relative_target
     .DEFW svcc_set_service_handler - .relative_target
     .DEFW svcc_get_service_handler - .relative_target
+    .DEFW svcc_restore_service_handler - .relative_target
 .table_count: .EQU ($-.dispatch_table) / 2
 
 ;*******************************************************************************
@@ -65,11 +63,15 @@ svcc_get_bios_version:
 ; - A.lo: (byte) CPU version
 ; - L: (word) Installed system memory in KiB
 ; - H: (word) CPU speed in KHz
+; - DE: (dword) Reserved. 0.
+; - BC: (dword) Reserved. 0.
 ;*******************************************************************************
 svcc_get_system_information:
-    LD A, cpu_type_im800
-    LD L, 256 ; TODO: Read from system register or detect
-    LD H, 4000 ; TODO: Read from system register
+    IN.W A, [port_sys_cpu_type]
+    IN.W L, [port_sys_mem_size]
+    IN.W H, [port_sys_cpu_speed]
+    XOR DE, DE
+    XOR BC, BC
     TST A, A
     RET
 
@@ -112,16 +114,19 @@ svcc_get_error_string:
 ; Returns: None
 ;*******************************************************************************
 svcc_set_service_handler:
+    PUSH AF                             ; Save EI flag
     LD.B A, L                           ; Move interrupt number to A
     AND A, 0x00FF                       ; Clear upper byte
     LD HL, ivt                          ; Point to IVT
     LEA HL, A, DWORD                    ; Index
+    DI                                  ; Disable interrupts for writing
     LD.D [HL], DE                       ; Write service handler
+    POP AF                              ; Restore EI flag
     TST A, A
     RET
 
 ;*******************************************************************************
-; Get Service Handler
+; Service: Get Service Handler
 ; Service Number: 0x04
 ; Gets a service handler address for a given interrupt number
 ; Parameters:
@@ -144,5 +149,30 @@ svcc_get_service_handler:
     JR.B NZ, .end                       ; No, end
     XOR HL, HL                          ; Clear HL
 .end:
+    TST A, A
+    RET
+
+;*******************************************************************************
+; Service: Restore Service Handler
+; Service Number: 0x05
+; Restores a service handler to its default address
+; Parameters:
+; - L.lo: (byte) Interrupt number to restore
+; Returns: None
+;*******************************************************************************
+svcc_restore_service_handler:
+    PUSH AF                             ; Save EI flag
+    PUSH DE
+    XOR A, A                            ; Clear A
+    LD.B A, L                           ; Move interrupt number to A
+    LD HL, rom_ivt                      ; Point to default IVT
+    LEA HL, A, DWORD                    ; Index
+    LD.D DE, [HL]                       ; Load service handler
+    LD HL, ivt                          ; Point to live IVT
+    LEA HL, A, DWORD                    ; Index
+    DI                                  ; Disable interrupts for writing
+    LD [HL], DE                         ; Write default handler
+    POP AF                              ; Restore EI flag
+    POP DE
     TST A, A
     RET
