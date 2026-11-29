@@ -12,10 +12,11 @@
 ; - Returns called service values
 ;*******************************************************************************
 svcv_dispatch:
-    CP A, .table_count                  ; A > table count?
+    CP.B A, .table_count                ; A > table count?
     JR.B NC, .bad                       ; Yes, bad call
     PUSH HL                             ; No, save HL to load table
     LD HL, .dispatch_table              ; Load table address
+    AND A, 0x00FF                       ; Clear upper byte
     LEA HL, A, WORD                     ; Index into table
     LD A, [HL]                          ; Load relative jump address
     POP HL                              ; Restore HL
@@ -34,6 +35,7 @@ svcv_dispatch:
     RET
 
 .dispatch_table:
+    .DEFW svcv_get_video_version - .relative_target
     .DEFW svcv_set_video_enabled - .relative_target
     .DEFW svcv_set_video_mode - .relative_target
     .DEFW svcv_set_character_attribute - .relative_target
@@ -53,8 +55,22 @@ svcv_dispatch:
 .table_count: .EQU ($-.dispatch_table) / 2
 
 ;*******************************************************************************
+; Service: Get Video Version
+; Service Number: 0x00
+; Gets the Video Service version
+; Parameters: None
+; Returns:
+; - A.lo: (byte) Major version number
+; - A.hi: (byte) Minor version number
+;*******************************************************************************
+svcv_get_video_version:
+    LD A, (bios_minor_version << 8) | bios_major_version
+    TST A, A                            ; Clear carry, no failure
+    RET
+
+;*******************************************************************************
 ; Service: Set Video Enabled
-; Service Number: `0x0000`
+; Service Number: 0x01
 ; Enables or disables video output and cursor
 ; Parameters:
 ; - L.lo: Bitfield
@@ -71,7 +87,7 @@ svcv_set_video_enabled:
 
 ;*******************************************************************************
 ; Service: Set Video Mode
-; Service Number: `0x0001`
+; Service Number: 0x02
 ; Sets the current video mode
 ; Parameters:
 ; - L.lo: (byte) Mode
@@ -84,7 +100,7 @@ svcv_set_video_mode:
 
 ;*******************************************************************************
 ; Service: Set Character Attribute
-; Service Number: `0x0002`
+; Service Number: 0x03
 ; Sets the attribute byte used by text mode printing
 ; Parameters:
 ; - L.lo: (byte) Attribute
@@ -97,7 +113,7 @@ svcv_set_character_attribute:
 
 ;*******************************************************************************
 ; Service: Get Character Attribute
-; Service Number: `0x0003`
+; Service Number: 0x04
 ; Gets the attribute byte used by text mode printing
 ; Parameters: None
 ; Returns:
@@ -110,7 +126,7 @@ svcv_get_character_attribute:
 
 ;*******************************************************************************
 ; Service: Set Cursor Position
-; Service Number: `0x0004`
+; Service Number: 0x05
 ; Sets the cursor position (0-based)
 ; Parameters:
 ; - L.lo: (byte) Cursor Column
@@ -139,7 +155,7 @@ svcv_set_cursor_position:
 
 ;*******************************************************************************
 ; Service: Get Cursor Position
-; Service Number: `0x0005`
+; Service Number: 0x06
 ; Gets the cursor position (0-based)
 ; Parameters: None
 ; Returns:
@@ -155,7 +171,7 @@ svcv_get_cursor_position:
 
 ;*******************************************************************************
 ; Service: Draw Char
-; Service Number: `0x0006`
+; Service Number: 0x07
 ; Draws a character to the screen with the cursor and attribute state, then
 ; advances the cursor. Does not handle special characters like tab, newline, or
 ; backspace. Does not scroll the screen.
@@ -206,7 +222,7 @@ svcv_draw_char:
 
 ;*******************************************************************************
 ; Service: Draw String
-; Service Number: `0x0007`
+; Service Number: 0x08
 ; Draws a null-terminated string of characters to screen starting at the cursor
 ; and with the attribute state, then advances the cursor. Does not handle
 ; special characters like tab, newline, or backspace. Does not scroll the screen
@@ -264,7 +280,7 @@ svcv_draw_string:
 
 ;*******************************************************************************
 ; Service: Draw Cell
-; Service Number: `0x08`
+; Service Number: 0x09
 ; Draws a character and attribute to the screen at the cursor, then advances the
 ; cursor. Does not handle special characters like tab, newline, or backspace.
 ; Does not scroll the screen.
@@ -314,11 +330,11 @@ svcv_draw_cell:
 
 ;*******************************************************************************
 ; Service: Draw Cell String
-; Service Number: `0x09`
+; Service Number: 0x0A
 ; Draws a null-terminated string of characters and attributes to the screen
 ; starting at the cursor, then advances the cursor. Does not handle characters
 ; like tab, newline, or backspace. Does not scroll the screen.
-; - A null terminator is a `0` in the character and attribute.
+; - A null terminator is a 0 in the character and attribute.
 ; - Cells are read as the character first, followed by the attribute.
 ; Parameters:
 ; - HL: (dword) Pointer to string
@@ -373,7 +389,7 @@ svcv_draw_cell_string:
 
 ;*******************************************************************************
 ; Service: Draw Char Advanced
-; Service Number: `0x0A`
+; Service Number: 0x0B
 ; Draws a character to the screen with the cursor and attribute state, then
 ; advances the cursor. Handles special characters like tab, newline, and
 ; backspace. Scrolls the screen if at the end of the last row.
@@ -439,7 +455,7 @@ svcv_draw_char_advanced:
 
 ;*******************************************************************************
 ; Service: Draw String Advanced
-; Service Number: `0x0B`
+; Service Number: 0x0C
 ; Draws a null-terminated string of characters to the screen starting at the
 ; cursor and with the attribute state, then advances the cursor. Handles special
 ; characters like tab, newline, or backspace. Scrolls the screen if at the end
@@ -525,7 +541,7 @@ svcv_draw_string_advanced:
 
 ;*******************************************************************************
 ; Service: Scroll Up
-; Service Number: `0x0C`
+; Service Number: 0x0D
 ; Scrolls the screen up by N rows, then clears the bottom N lines. Does not
 ; move cursor.
 ; Parameters:
@@ -544,7 +560,7 @@ svcv_scroll_up:
 
 ;*******************************************************************************
 ; Service: Scroll Down
-; Service Number: `0x0D`
+; Service Number: 0x0E
 ; Scrolls the screen down by N rows, then clears the top N lines. Does not move
 ; cursor.
 ; Parameters:
@@ -563,7 +579,7 @@ svcv_scroll_down:
 
 ;*******************************************************************************
 ; Service: Set Cell
-; Service Number: `0x0E`
+; Service Number: 0x0F
 ; Gets the cell at the given cursor position
 ; Parameters:
 ; - L.lo: (byte) Cursor Column
@@ -592,7 +608,7 @@ svcv_set_cell:
 
 ;*******************************************************************************
 ; Service: Get Cell
-; Service Number: `0x0F`
+; Service Number: 0x10
 ; Gets the cell at the given cursor position
 ; Parameters:
 ; - L.lo: (byte) Cursor Column
@@ -614,4 +630,3 @@ svcv_get_cell:
     SCF
     LD A, err_range
     RET
-

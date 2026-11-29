@@ -28,6 +28,9 @@ err_no_service: .EQU 0x0001
 err_argument: .EQU 0x0002
 err_range: .EQU 0x0003
 
+; ***** CPU Type Enum *****
+cpu_type_im800: .EQU 0x0000
+
 ; ***** Keycode Enum *****
 kc_null: .EQU 0x00
 ; Function Row

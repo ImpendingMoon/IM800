@@ -32,9 +32,12 @@ flag_vdp_enable: .EQU 0b00000001
 flag_vdp_cursor: .EQU 0b00000010
 
 ; ***** Memory *****
-gp: .EQU 0x00200000
+ivt: .EQU 0x010000
+
+gp: .EQU ivt + 1024
 .svc_saved_sp: .EQU 0
-.sc_buf: .EQU .svc_saved_sp + 4
+.isr_saved_sp: .EQU .svc_saved_sp + 4
+.sc_buf: .EQU .isr_saved_sp + 4
 .sc_buf_r: .EQU .sc_buf + 256
 .sc_buf_w: .EQU .sc_buf_r + 1
 .keyflags: .EQU .sc_buf_w + 1
@@ -44,7 +47,8 @@ gp: .EQU 0x00200000
 .size: .EQU .vdp_row + 1 + 1
 
 svc_stack_top: .EQU gp + gp.size + 256
-user_stack_top: .EQU svc_stack_top + 256
+isr_stack_top: .EQU gp + gp.size + 256
+user_stack_top: .EQU 0x00201000
 
 vram: .EQU 0x00400000
     .size: .EQU 4096

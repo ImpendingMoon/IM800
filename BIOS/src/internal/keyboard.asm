@@ -21,10 +21,13 @@ kbd_setup:
 ; Returns: N/A
 ;*******************************************************************************
 kbd_isr:
+    PUSH IY
+    LD.D [IY+gp.isr_saved_sp], SP
+    LD SP, isr_stack_top
     PUSH AF
     PUSH BC
+    PUSH DE
     PUSH HL
-    PUSH IY
 
     LD IY, gp                           ; Set global pointer
     XOR B, B                            ; Clear B for indexing (LEA uses word)
@@ -49,10 +52,12 @@ kbd_isr:
 .end:
     LD.B [IY+gp.sc_buf_w], B            ; Store updated write index
 
-    POP IY
     POP HL
+    POP DE
     POP BC
     POP AF
+    LD.D SP, [IY+gp.isr_saved_sp]
+    POP IY
     EI
     RETI
 

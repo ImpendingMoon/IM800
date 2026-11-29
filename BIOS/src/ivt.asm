@@ -12,8 +12,7 @@ default_service:
     LD A, err_no_service
     RET
 
-    .ALIGN 1024
-ivt:                                    ; Interrupt Vector Table
+rom_ivt:                                ; Interrupt Vector Table
     .DEFD default_isr                   ; 0x00
     .DEFD default_isr                   ; 0x01
     .DEFD default_isr                   ; 0x02
@@ -271,3 +270,4 @@ ivt:                                    ; Interrupt Vector Table
     .DEFD default_service               ; 0xFD
     .DEFD default_service               ; 0xFE
     .DEFD default_service               ; 0xFF
+    .size: .EQU $-rom_ivt

@@ -12,10 +12,11 @@
 ; - Returns called service values
 ;*******************************************************************************
 svck_dispatch:
-    CP A, .table_count                  ; A > table count?
+    CP.B A, .table_count                ; A > table count?
     JR.B NC, .bad                       ; Yes, bad call
     PUSH HL                             ; No, save HL to load table
     LD HL, .dispatch_table              ; Load table address
+    AND A, 0x00FF                       ; Clear upper byte
     LEA HL, A, WORD                     ; Index into table
     LD A, [HL]                          ; Load relative jump address
     POP HL                              ; Restore HL
@@ -34,6 +35,7 @@ svck_dispatch:
     RET
 
 .dispatch_table:
+    .DEFW svck_get_keyboard_version - .relative_target
     .DEFW svck_set_keyboard_enabled - .relative_target
     .DEFW svck_is_key_available - .relative_target
     .DEFW svck_get_key - .relative_target
@@ -44,8 +46,22 @@ svck_dispatch:
 .table_count: .EQU ($-.dispatch_table) / 2
 
 ;*******************************************************************************
+; Service: Get Keyboard Version
+; Service Number: 0x00
+; Gets the Keyboard Service version
+; Parameters: None
+; Returns:
+; - A.lo: (byte) Major version number
+; - A.hi: (byte) Minor version number
+;*******************************************************************************
+svck_get_keyboard_version:
+    LD A, (bios_minor_version << 8) | bios_major_version
+    TST A, A                            ; Clear carry, no failure
+    RET
+
+;*******************************************************************************
 ; Service: Set Keyboard Enabled
-; Service Number: `0x0000`
+; Service Number: 0x01
 ; Enables or disables the keyboard, including keyboard interrupts
 ; Parameters:
 ; - L.lo: (bool) Enabled
@@ -62,7 +78,7 @@ svck_set_keyboard_enabled:
 
 ;*******************************************************************************
 ; Service: Is Key Available
-; Service Number: `0x0001`
+; Service Number: 0x02
 ; Returns whether a key is available to read.
 ; Parameters: None
 ; Returns:
@@ -83,7 +99,7 @@ svck_is_key_available:
 
 ;*******************************************************************************
 ; Service: Get Key
-; Service Number: `0x0002`
+; Service Number: 0x03
 ; Returns the next key event in the queue. Will block until one is available.
 ; Parameters: None
 ; Returns:
@@ -104,7 +120,7 @@ svck_get_key:
 
 ;*******************************************************************************
 ; Service: Get Char
-; Service Number: `0x0003`
+; Service Number: 0x04
 ; Returns the next key pressed that is a printable ASCII character. Will block
 ; until one is available.
 ; Parameters: None
@@ -121,8 +137,8 @@ svck_get_char:
 
 ;*******************************************************************************
 ; Service: Key Event to ASCII
-; Service Number: `0x0004`
-; Converts a key event to a printable ASCII character, or 0 `'\0'` if not
+; Service Number: 0x05
+; Converts a key event to a printable ASCII character, or 0 '\0' if not
 ; printable.
 ; Parameters:
 ; - L.lo: (byte) Keycode
@@ -180,7 +196,7 @@ svck_key_event_to_ascii:
 
 ;*******************************************************************************
 ; Service: Get Current Key Flags
-; Service Number: `0x0005`
+; Service Number: 0x06
 ; Gets the current keyboard flags. These flags are only updated when Get Key is
 ; called.
 ; Parameters: None
@@ -194,7 +210,7 @@ svck_get_current_key_flags:
 
 ;*******************************************************************************
 ; Service: Clear Key Buffer
-; Service Number: `0x0006`
+; Service Number: 0x07
 ; Clears the key buffer and keyboard flags.
 ; Parameters: None
 ; Returns: None

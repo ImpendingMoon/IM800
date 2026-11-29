@@ -12,10 +12,11 @@
 ; - Returns called service values
 ;*******************************************************************************
 svcc_dispatch:
-    CP A, .table_count                  ; A > table count?
+    CP.B A, .table_count                ; A > table count?
     JR.B NC, .bad                       ; Yes, bad call
     PUSH HL                             ; No, save HL to load table
     LD HL, .dispatch_table              ; Load table address
+    AND A, 0x00FF                       ; Clear upper byte
     LEA HL, A, WORD                     ; Index into table
     LD A, [HL]                          ; Load relative jump address
     POP HL                              ; Restore HL
@@ -35,12 +36,15 @@ svcc_dispatch:
 
 .dispatch_table:
     .DEFW svcc_get_bios_version - .relative_target
+    .DEFW svcc_get_system_information - .relative_target
     .DEFW svcc_get_error_string - .relative_target
+    .DEFW svcc_set_service_handler - .relative_target
+    .DEFW svcc_get_service_handler - .relative_target
 .table_count: .EQU ($-.dispatch_table) / 2
 
 ;*******************************************************************************
 ; Service: Get BIOS Version
-; Service Number: `0x0000`
+; Service Number: 0x00
 ; Gets the BIOS version
 ; Parameters: None
 ; Returns:
@@ -53,8 +57,25 @@ svcc_get_bios_version:
     RET
 
 ;*******************************************************************************
+; Service: Get System Information
+; Service Number: 0x01
+; Gets basic system information
+; Parameters: None
+; Returns:
+; - A.lo: (byte) CPU version
+; - L: (word) Installed system memory in KiB
+; - H: (word) CPU speed in KHz
+;*******************************************************************************
+svcc_get_system_information:
+    LD A, cpu_type_im800
+    LD L, 256 ; TODO: Read from system register or detect
+    LD H, 4000 ; TODO: Read from system register
+    TST A, A
+    RET
+
+;*******************************************************************************
 ; Service: Get Error String
-; Service Number: `0x0001`
+; Service Number: 0x02
 ; Returns a printable string for a given service error number
 ; Parameters:
 ; - L: (word) Error number
@@ -80,3 +101,48 @@ svcc_get_error_string:
     .DEFD str_err_argument
     .DEFD str_err_range
 .table_count: .EQU ($-.table) / 4
+
+;*******************************************************************************
+; Service: Set Service Handler
+; Service Number: 0x03
+; Sets a service handler address for a given interrupt number
+; Parameters:
+; - L.lo: byte Interrupt number to register
+; - DE: dword Address to service handler
+; Returns: None
+;*******************************************************************************
+svcc_set_service_handler:
+    LD.B A, L                           ; Move interrupt number to A
+    AND A, 0x00FF                       ; Clear upper byte
+    LD HL, ivt                          ; Point to IVT
+    LEA HL, A, DWORD                    ; Index
+    LD.D [HL], DE                       ; Write service handler
+    TST A, A
+    RET
+
+;*******************************************************************************
+; Get Service Handler
+; Service Number: 0x04
+; Gets a service handler address for a given interrupt number
+; Parameters:
+; - L.lo: (byte) Interrupt number to register
+; Returns:
+; - HL: (dword) Address to service handler, or 0 if not installed
+;*******************************************************************************
+svcc_get_service_handler:
+    LD.B A, L                           ; Move interrupt number to A
+    AND A, 0x00FF                       ; Clear upper byte
+    LD HL, ivt                          ; Point to IVT
+    LEA HL, A, DWORD                    ; Index
+    LD.D HL, [HL]                       ; Load service handler
+    CP HL, default_isr                  ; Default ISR?
+    JR.B NZ, .1                         ; No, next check
+    XOR HL, HL                          ; Clear HL
+    JR.B .end                           ; Return
+.1:
+    CP HL, default_service              ; Default service?
+    JR.B NZ, .end                       ; No, end
+    XOR HL, HL                          ; Clear HL
+.end:
+    TST A, A
+    RET
