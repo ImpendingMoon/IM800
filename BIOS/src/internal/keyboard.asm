@@ -22,6 +22,7 @@ kbd_setup:
 ;*******************************************************************************
 kbd_isr:
     PUSH IY
+    LD IY, gp
     LD.D [IY+gp.isr_saved_sp], SP
     LD SP, isr_stack_top
     PUSH AF
